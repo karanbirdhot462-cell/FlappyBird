@@ -1,0 +1,187 @@
+FlappyBird/
+├─ index.html
+├─ style.css
+└─ script.js
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Flappy Bird</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
+    <script src="script.js"></script>
+</body>
+</html>
+body {
+    margin: 0;
+    background: #87ceeb;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+canvas {
+    background: #87ceeb;
+    display: block;
+    border: 2px solid #000;
+}
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const WIDTH = canvas.width;
+const HEIGHT = canvas.height;
+
+// Bird
+let bird = {
+    x: 50,
+    y: HEIGHT / 2,
+    radius: 12,
+    vy: 0
+};
+
+const gravity = 0.5;
+const flapStrength = -8;
+
+// Pipes
+let pipes = [];
+const pipeGap = 140;
+const pipeWidth = 50;
+const pipeSpeed = 3;
+let spawnTimer = 0;
+const spawnInterval = 90;
+
+// Score
+let score = 0;
+let bestScore = 0;
+
+// Game state
+let gameOver = false;
+let started = false;
+
+// Event listener
+document.addEventListener("keydown", flap);
+document.addEventListener("click", flap);
+
+function flap(e) {
+    if (!started) started = true;
+    bird.vy = flapStrength;
+
+    if (gameOver) {
+        resetGame();
+    }
+}
+
+function resetGame() {
+    bird.y = HEIGHT / 2;
+    bird.vy = 0;
+    pipes = [];
+    spawnTimer = 0;
+    score = 0;
+    gameOver = false;
+    started = false;
+}
+
+// Game loop
+function update() {
+    if (!started || gameOver) return;
+
+    bird.vy += gravity;
+    bird.y += bird.vy;
+
+    // Spawn pipes
+    spawnTimer++;
+    if (spawnTimer >= spawnInterval) {
+        spawnTimer = 0;
+        const topHeight = Math.random() * (HEIGHT - pipeGap - 50) + 50;
+        pipes.push({ x: WIDTH, top: topHeight, bottom: HEIGHT - topHeight - pipeGap, scored: false });
+    }
+
+    // Move pipes
+    for (let i = pipes.length - 1; i >= 0; i--) {
+        const p = pipes[i];
+        p.x -= pipeSpeed;
+
+        // Score
+        if (!p.scored && p.x + pipeWidth < bird.x) {
+            score++;
+            p.scored = true;
+            if (score > bestScore) bestScore = score;
+        }
+
+        // Remove off-screen
+        if (p.x + pipeWidth < 0) pipes.splice(i, 1);
+
+        // Collision
+        if (bird.x + bird.radius > p.x && bird.x - bird.radius < p.x + pipeWidth) {
+            if (bird.y - bird.radius < p.top || bird.y + bird.radius > p.top + pipeGap) {
+                gameOver = true;
+            }
+        }
+    }
+
+    // Ground & ceiling collision
+    if (bird.y - bird.radius < 0 || bird.y + bird.radius > HEIGHT) {
+        gameOver = true;
+    }
+}
+
+function draw() {
+    // Background
+    ctx.fillStyle = "#87ceeb";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Pipes
+    ctx.fillStyle = "#008000";
+    pipes.forEach(p => {
+        ctx.fillRect(p.x, 0, pipeWidth, p.top);
+        ctx.fillRect(p.x, p.top + pipeGap, pipeWidth, p.bottom);
+    });
+
+    // Bird
+    ctx.fillStyle = "#ffd700";
+    ctx.beginPath();
+    ctx.arc(bird.x, bird.y, bird.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eye
+    ctx.fillStyle = "#000";
+    ctx.beginPath();
+    ctx.arc(bird.x + 4, bird.y - 4, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ground
+    ctx.fillStyle = "#d2b48c";
+    ctx.fillRect(0, HEIGHT - 40, WIDTH, 40);
+
+    // Score
+    ctx.fillStyle = "#fff";
+    ctx.font = "24px Arial";
+    ctx.fillText("Score: " + score, 20, 30);
+    ctx.fillText("Best: " + bestScore, WIDTH - 140, 30);
+
+    if (!started && !gameOver) {
+        ctx.fillText("Click or SPACE to start", WIDTH / 2 - 120, HEIGHT / 2);
+    }
+
+    if (gameOver) {
+        ctx.fillStyle = "#f00";
+        ctx.font = "32px Arial";
+        ctx.fillText("GAME OVER", WIDTH / 2 - 90, HEIGHT / 2 - 20);
+
+        ctx.fillStyle = "#fff";
+        ctx.font = "22px Arial";
+        ctx.fillText("Click or SPACE to restart", WIDTH / 2 - 130, HEIGHT / 2 + 20);
+    }
+}
+
+// Main loop
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
